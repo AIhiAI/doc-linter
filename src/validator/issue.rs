@@ -9,9 +9,9 @@ use crate::disambiguation::closest_entities_for_token;
 use crate::endpoint_extract::EndpointKind;
 use crate::graph::EdgeKind;
 use crate::ontology::Ontology;
-use crate::promote::format_promote_stub;
+use crate::promote::{entities_dir_display, format_promote_stub};
 use chrono::NaiveDate;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Every diagnostic the [[entity-doc-graph]] linter can emit — broken
 /// wikilinks, missing frontmatter fields, vocabulary violations,
@@ -459,15 +459,23 @@ impl Issue {
     /// stub (raw frontmatter + body) suitable for a JSON consumer
     /// to surface as an actionable proposal. Other issue variants
     /// return `None`. The closest-by-token-similarity candidate
-    /// list is computed here off the live ontology.
-    pub fn promote_stub(&self, ontology: &Ontology) -> Option<String> {
+    /// list is computed here off the live ontology; the save path is
+    /// the folder the ontology's entities were read from, relative to
+    /// `root`.
+    pub fn promote_stub(&self, ontology: &Ontology, root: &Path) -> Option<String> {
         let term = match self {
             Issue::CommentVocabViolation { term, .. } => term.as_str(),
             Issue::UnknownEntity { got } => got.as_str(),
             _ => return None,
         };
         let closest = closest_entities_for_token(term, ontology, 3);
-        Some(format_promote_stub(term, &closest))
+        let dir = entities_dir_display(ontology, root);
+        Some(format_promote_stub(
+            term,
+            &closest,
+            &dir,
+            ontology.entity_version,
+        ))
     }
 
     /// Roadmap-48 Rule B: render the diagnostic as it appears in
@@ -476,9 +484,9 @@ impl Issue {
     /// variants render as plain `Display`. Callers pass the live
     /// ontology so the closest-candidate list is up-to-date with
     /// the corpus on this run.
-    pub fn render_with_stub(&self, ontology: &Ontology) -> String {
+    pub fn render_with_stub(&self, ontology: &Ontology, root: &Path) -> String {
         let mut s = self.to_string();
-        if let Some(stub) = self.promote_stub(ontology) {
+        if let Some(stub) = self.promote_stub(ontology, root) {
             s.push_str(&stub);
         }
         s

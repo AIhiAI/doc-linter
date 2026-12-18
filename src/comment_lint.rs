@@ -7,10 +7,12 @@
 //! is a `comment-vocab-violation` unless the markdown path would accept
 //! it too: it is on a Vale accept pack ([`crate::vale::accept_packs`] —
 //! ontology terms, `vale_extra_accept`, `proper_nouns`, the EnglishCommon
-//! baseline, `vale_dictionaries`), it resolves through the ontology
-//! [`TermIndex`], it opens a sentence, or it sits in inline code or a
-//! fenced code block. `COMMENT_STOPWORDS` and `code_comment_extra_accept`
-//! add the language-plumbing names (`Vec`, `Result`, …) on top.
+//! baseline, `vale_dictionaries`), or is the plural of an entry there,
+//! it resolves through the ontology [`TermIndex`], it opens a sentence,
+//! it sits inside an accepted term of several words (`data layer`) or a
+//! `[[wikilink]]`, or it sits in inline code or a fenced code block.
+//! `COMMENT_STOPWORDS` and `code_comment_extra_accept` add the
+//! language-plumbing names (`Vec`, `Result`, …) on top.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -33,6 +35,10 @@ pub struct CommentLinter<'a> {
     terms: TermIndex<'a>,
     token_re: Regex,
     accept: HashSet<String>,
+    /// The accepted terms of more than one word (`data layer`), longest
+    /// first. Vale accepts every word inside such a term in a markdown
+    /// doc, in any case; this matches them so a comment gets the same.
+    phrase_re: Option<Regex>,
 }
 
 impl<'a> CommentLinter<'a> {
@@ -44,11 +50,13 @@ impl<'a> CommentLinter<'a> {
         let mut accept = vale::accept_terms(root, ontology, config);
         accept.extend(COMMENT_STOPWORDS.iter().map(|s| (*s).to_string()));
         accept.extend(config.vale.code_comment_extra_accept.iter().cloned());
+        let phrase_re = phrase_regex(&accept)?;
         Ok(Self {
             ontology,
             terms: TermIndex::build(ontology),
             token_re: Regex::new(&alt).context("compile comment-token regex")?,
             accept,
+            phrase_re,
         })
     }
 
@@ -74,12 +82,22 @@ impl<'a> CommentLinter<'a> {
                 if in_fence || in_indented || is_endpoint_marker_line(line) {
                     continue;
                 }
+                let phrases: Vec<(usize, usize)> = self
+                    .phrase_re
+                    .as_ref()
+                    .map(|re| re.find_iter(line).map(|p| (p.start(), p.end())).collect())
+                    .unwrap_or_default();
                 for m in self.token_re.find_iter(line) {
                     let term = m.as_str();
                     let col = line[..m.start()].chars().count() + 1;
                     if self.accept.contains(term)
+                        || term
+                            .strip_suffix('s')
+                            .is_some_and(|stem| self.accept.contains(stem))
                         || vale::is_sentence_start(line, 1, col)
                         || vale::alert_inside_inline_code(line, 1, col)
+                        || vale::alert_inside_wikilink(line, 1, col)
+                        || phrases.iter().any(|&(s, e)| s <= m.start() && m.end() <= e)
                         || !self.terms.lookup(term).is_empty()
                     {
                         continue;
@@ -108,6 +126,27 @@ impl<'a> CommentLinter<'a> {
         }
         issues
     }
+}
+
+/// One regex over every accepted term of more than one word, longest
+/// first, on word bounds and in any case, so a token inside such a term
+/// is accepted as the markdown path accepts it. A hyphenated entry is
+/// not a term of several words here: Vale splits `Kruskal-Wallis` into
+/// its words in a doc too. `None` when the accept set has no such term.
+fn phrase_regex(accept: &HashSet<String>) -> Result<Option<Regex>> {
+    let mut phrases: Vec<&str> = accept
+        .iter()
+        .map(String::as_str)
+        .filter(|t| t.contains(' '))
+        .collect();
+    if phrases.is_empty() {
+        return Ok(None);
+    }
+    phrases.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
+    let alt: Vec<String> = phrases.iter().map(|p| regex::escape(p)).collect();
+    let re = Regex::new(&format!(r"(?i)\b(?:{})\b", alt.join("|")))
+        .context("compile comment-phrase regex")?;
+    Ok(Some(re))
 }
 
 /// Smallest indent among a comment's non-blank lines after the first —

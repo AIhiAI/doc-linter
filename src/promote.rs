@@ -3,9 +3,8 @@
 //! When the vocab-closure lint flags a term that doesn't resolve to any
 //! ontology entity, the diagnostic surface (in both human and JSON
 //! output) appends a copy-paste-ready `entity-<term>.md` frontmatter
-//! body so the author's choice becomes a bounded "rephrase OR promote"
-//! decision rather than the open-ended "make this lint stop" of the
-//! pre-Rule-B diagnostic.
+//! body. The advice puts adding the term first: a real term that the
+//! ontology lacks is added, not reworded away to make the lint stop.
 //!
 //! The stub is generated once per diagnostic by [`format_promote_stub`].
 //! Callers also pass the closest-by-token-similarity entity ids
@@ -13,7 +12,60 @@
 //! template's `## Related entities` section points at concrete neighbours
 //! the author can wikilink against.
 
+use std::path::{Component, Path, PathBuf};
+
 use chrono::Local;
+
+use crate::ontology::Ontology;
+
+/// The folder a new entity doc goes in, as the author sees it from
+/// `root`: the folder under `root` that holds the most entity docs;
+/// when `root` has none, the folder that holds the most anywhere (a
+/// `cross_repo_roots` sibling's); else `docs/ontology/entities`. Ties
+/// go to the first folder by path.
+pub fn entities_dir_display(ontology: &Ontology, root: &Path) -> String {
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let root = canon(root);
+    let best = |under_root: bool| {
+        ontology
+            .entity_dirs
+            .iter()
+            .map(|(d, n)| (canon(d), *n))
+            .filter(|(d, _)| d.starts_with(&root) == under_root)
+            .fold(None::<(PathBuf, usize)>, |acc, (d, n)| match acc {
+                Some((_, m)) if m >= n => acc,
+                _ => Some((d, n)),
+            })
+            .map(|(d, _)| d)
+    };
+    match best(true).or_else(|| best(false)) {
+        Some(dir) => relative_path(&dir, &root).display().to_string(),
+        None => "docs/ontology/entities".to_string(),
+    }
+}
+
+/// `path` relative to `base`, with `..` for each step up; both are
+/// absolute. Falls back to `path` when they share no more than the
+/// filesystem root, where a chain of `..` would be no help.
+fn relative_path(path: &Path, base: &Path) -> PathBuf {
+    let p: Vec<Component> = path.components().collect();
+    let b: Vec<Component> = base.components().collect();
+    let common = p.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    if p.iter()
+        .take(common)
+        .all(|c| matches!(c, Component::RootDir | Component::Prefix(_)))
+    {
+        return path.to_path_buf();
+    }
+    let mut out = PathBuf::new();
+    for _ in common..b.len() {
+        out.push("..");
+    }
+    for c in &p[common..] {
+        out.push(c.as_os_str());
+    }
+    out
+}
 
 /// Render a copy-paste promotion stub for an unknown noun. The output
 /// is intended to be appended to a diagnostic message; it includes:
@@ -25,28 +77,52 @@ use chrono::Local;
 ///   synonyms, bounded_contexts, introduced_in_version).
 /// - A skeleton body with `# Entity — Title` and a `## Related
 ///   entities` list seeded from the closest candidates.
-/// - A trailing `to docs/ontology/entities/<slug>.md` line that tells
-///   the author where to save the file.
+/// - A trailing `to <entities_dir>/<slug>.md` line that tells the
+///   author where to save the file: the folder the ontology was read
+///   from, which in a repo with `cross_repo_roots` is a sibling's.
+/// - `introduced_in_version` from `version` (at least 1).
 ///
 /// Token shape: the raw `unknown_noun` is normalised by
 /// [`stub_slug`] (lowercase, kebab-cased) for the id / value_id /
 /// filename, and by [`stub_display`] (title-cased per word) for the
 /// human-facing title / display fields.
-pub fn format_promote_stub(unknown_noun: &str, closest: &[String]) -> String {
+pub fn format_promote_stub(
+    unknown_noun: &str,
+    closest: &[String],
+    entities_dir: &str,
+    version: u32,
+) -> String {
     let slug = stub_slug(unknown_noun);
     let display = stub_display(unknown_noun);
     let today = Local::now().date_naive();
+    let dir = entities_dir.trim_end_matches('/');
+    let version = version.max(1);
 
     let mut s = String::new();
-    s.push_str("\n\nTo resolve, either:\n");
-    s.push_str("  (a) rephrase using an existing entity");
+    s.push_str("\n\nTo resolve it:\n");
+    s.push_str(
+        "  (a) A real term that the ontology lacks (a term of the product, its domain, its\n      \
+         tech stack, or an outside standard): add it. Fill in the file below with the\n      \
+         term's definition and source, save it as\n",
+    );
+    s.push_str(&format!("        {dir}/{slug}.md\n"));
+    s.push_str("      and link the term where you first use it.\n");
+    s.push_str(
+        "  (b) A code name (a file, a type, a function, an operation): put it in inline code.\n",
+    );
+    s.push_str(
+        "  (c) A wrong word, or a bare word that needs its precise term: write the precise\n      \
+         term, and add that term if the ontology lacks it.\n",
+    );
     if !closest.is_empty() {
-        s.push_str(" (closest by token similarity:\n      ");
+        s.push_str("      Entities closest by token similarity: ");
         s.push_str(&closest.join(", "));
-        s.push(')');
+        s.push('\n');
     }
-    s.push('\n');
-    s.push_str("  (b) promote to a new entity by saving the following file:\n\n");
+    s.push_str(
+        "  Do not reword, cut or backtick a real term only to pass the check: adding the term\n  \
+         is the fix, and it is not an exemption.\n\n",
+    );
     s.push_str("      ---\n");
     s.push_str(&format!("      id: entity-{slug}\n"));
     s.push_str("      role: ontology-entity\n");
@@ -60,10 +136,10 @@ pub fn format_promote_stub(unknown_noun: &str, closest: &[String]) -> String {
     s.push_str("      description: \"<one-sentence definition>\"\n");
     s.push_str("      synonyms: []\n");
     s.push_str("      bounded_contexts: []\n");
-    s.push_str("      introduced_in_version: 4\n");
+    s.push_str(&format!("      introduced_in_version: {version}\n"));
     s.push_str("      ---\n\n");
     s.push_str(&format!("      # Entity — {display}\n\n"));
-    s.push_str("      <one-paragraph definition>\n\n");
+    s.push_str("      <one-paragraph definition, and its source>\n\n");
     s.push_str("      ## Related entities\n\n");
     if closest.is_empty() {
         s.push_str("      - <no neighbours yet — wikilink at least one related entity>\n");
@@ -73,7 +149,7 @@ pub fn format_promote_stub(unknown_noun: &str, closest: &[String]) -> String {
         }
     }
     s.push('\n');
-    s.push_str(&format!("      to docs/ontology/entities/{slug}.md"));
+    s.push_str(&format!("      to {dir}/{slug}.md"));
     s
 }
 
@@ -155,7 +231,12 @@ mod tests {
     /// display) plus the body skeleton with closest-entity wikilinks.
     #[test]
     fn stub_includes_frontmatter_keys_and_body() {
-        let s = format_promote_stub("throttling-policy", &["pricing-rule".to_string()]);
+        let s = format_promote_stub(
+            "throttling-policy",
+            &["pricing-rule".to_string()],
+            "docs/ontology/entities",
+            3,
+        );
         // Spot-check key fragments callers / tests assert on.
         assert!(s.contains("id: entity-throttling-policy"));
         assert!(s.contains("role: ontology-entity"));
@@ -166,6 +247,41 @@ mod tests {
         assert!(s.contains("# Entity — Throttling Policy"));
         assert!(s.contains("[[entity-pricing-rule]]"));
         assert!(s.contains("to docs/ontology/entities/throttling-policy.md"));
+        assert!(s.contains("introduced_in_version: 3"));
+    }
+
+    /// Pins the order of the advice: adding the term comes first, at the
+    /// folder the ontology was read from, and rewording to pass is named
+    /// as what not to do.
+    #[test]
+    fn stub_says_add_the_term_first_at_the_ontology_folder() {
+        let s = format_promote_stub("ledger", &[], "../handbook/docs/ontology/entities", 0);
+        let add = s.find("(a) A real term").unwrap();
+        let precise = s.find("(c) A wrong word").unwrap();
+        assert!(add < precise);
+        assert!(s.contains("        ../handbook/docs/ontology/entities/ledger.md\n"));
+        assert!(s.contains("to ../handbook/docs/ontology/entities/ledger.md"));
+        assert!(s.contains("Do not reword"));
+        assert!(!s.contains("rephrase"));
+        assert!(s.contains("introduced_in_version: 1"));
+    }
+
+    /// Pins the save path of a repo that reads a sibling's ontology:
+    /// relative to the root, with `..` up to the shared parent.
+    #[test]
+    fn relative_path_walks_up_to_a_sibling() {
+        let p = relative_path(
+            Path::new("/w/handbook/docs/ontology/entities"),
+            Path::new("/w/app"),
+        );
+        assert_eq!(p, PathBuf::from("../handbook/docs/ontology/entities"));
+        let q = relative_path(
+            Path::new("/w/app/docs/ontology/entities"),
+            Path::new("/w/app"),
+        );
+        assert_eq!(q, PathBuf::from("docs/ontology/entities"));
+        let far = relative_path(Path::new("/srv/handbook/entities"), Path::new("/w/app"));
+        assert_eq!(far, PathBuf::from("/srv/handbook/entities"));
     }
 
     /// Pins the doc-graph promote-stub no-neighbours fallback: when
@@ -173,7 +289,7 @@ mod tests {
     /// `<no neighbours yet>` placeholder.
     #[test]
     fn stub_with_no_closest_uses_placeholder() {
-        let s = format_promote_stub("foo", &[]);
+        let s = format_promote_stub("foo", &[], "docs/ontology/entities", 1);
         assert!(s.contains("<no neighbours yet"));
         assert!(s.contains("id: entity-foo"));
     }

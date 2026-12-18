@@ -60,10 +60,9 @@ the source of truth.
    doc-linter validates these point at real files, so don't fabricate.
 
 5. **Don't use bare ambiguous nouns.** Words listed in
-   `vale_ambiguous_words` (`rule`, `module`, `service`, …) must be
-   qualified with a wikilink to the entity (e.g.
-   `[[pricing-rule]]`) or backticked as a code symbol. Bare usage
-   triggers a lint error.
+   `vale_ambiguous_words` must be written as the precise term (for
+   example `pricing rule`, or `[[pricing-rule]]`). If the ontology lacks
+   that term, add it. Bare usage triggers a lint error.
 
 6. **Frontmatter `updated:` is today's date.** Don't backdate.
    Don't leave it stale on substantive edits.
@@ -132,9 +131,12 @@ A handful of fixes that are policy-level rather than mechanical:
   the layout entry's `allowed_paths` is genuinely wrong for this
   repo, ask the user before extending it.
 - For `vale-alert` / `comment-vocab-violation`: add the term to the
-  ontology if it's a real domain concept; add to `vale_extra_accept`
-  / `code_comment_extra_accept` if it's a tech term; rephrase
-  otherwise. Don't fake-link with `[[entity-foo]]` just to silence a
+  ontology if it's a real concept (of the product, its domain, its tech
+  stack, or an outside standard), at the folder the message names; add
+  to `vale_extra_accept` / `code_comment_extra_accept` if it's a plain
+  tech word; put a code name in inline code. Rephrase only when the word
+  itself was wrong: rewording, cutting or backticking a real term just
+  to pass the check loses its precision. Don't fake-link with `[[entity-foo]]` just to silence a
   diagnostic — that's dishonest and defeats the graph's purpose.
 - For `homepage-stale` / `homepage-missing`: always run
   `doc-linter homepage --write` after adding, renaming, or describing

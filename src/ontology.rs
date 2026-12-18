@@ -154,6 +154,15 @@ pub struct Ontology {
     /// each repo's `docs/ontology/values/bounded-context/` directory
     /// declares its own set.
     pub bounded_contexts: HashMap<String, ValueDef>,
+    /// Each folder that holds entity docs, with how many it holds, so a
+    /// diagnostic can say where a new entity goes: in a repo that reads
+    /// its ontology from a `cross_repo_roots` sibling, that is the
+    /// sibling's folder, not `docs/ontology/entities`.
+    pub entity_dirs: std::collections::BTreeMap<PathBuf, usize>,
+    /// The highest `introduced_in_version` of any entity, or the
+    /// `ontology_version` when that is higher: the value a new entity's
+    /// stub carries.
+    pub entity_version: u32,
 }
 
 /// Loader, lookup, and merge methods for the [[entity-doc-graph]]
@@ -184,6 +193,8 @@ impl Ontology {
             lifecycles: HashMap::new(),
             entities: HashMap::new(),
             bounded_contexts: HashMap::new(),
+            entity_dirs: std::collections::BTreeMap::new(),
+            entity_version: 0,
         }
     }
 
@@ -348,6 +359,26 @@ impl Ontology {
             .max()
             .unwrap_or(0) as u32;
         ont.version = max_version;
+
+        let entity_docs = || {
+            docs.iter().filter(|(_, d)| {
+                d.meta
+                    .as_ref()
+                    .is_some_and(|m| m.effective_role() == Some("ontology-entity"))
+            })
+        };
+        for (p, _) in entity_docs() {
+            if let Some(dir) = p.parent() {
+                *ont.entity_dirs.entry(dir.to_path_buf()).or_insert(0) += 1;
+            }
+        }
+        let introduced = entity_docs()
+            .filter_map(|(_, d)| d.meta.as_ref())
+            .filter_map(|m| m.extra.get("introduced_in_version"))
+            .filter_map(serde_yaml::Value::as_u64)
+            .max()
+            .unwrap_or(0) as u32;
+        ont.entity_version = introduced.max(max_version);
 
         ont
     }
