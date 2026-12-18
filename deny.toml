@@ -13,6 +13,10 @@ ignore = [
     # anymap2 is unmaintained (not unsound); liquid-core 0.26.11 (latest)
     # still depends on it, pulled in by tract-nnef behind tract-onnx.
     { id = "RUSTSEC-2026-0319", reason = "transitive via tract-nnef/liquid; no fix upstream" },
+    # chrono is unmaintained (not unsound), with no fixed version. It is a
+    # direct dependency (dates in frontmatter and reports); moving to a
+    # maintained date crate is its own change.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no fixed version; replacing it is a separate change" },
 ]
 
 [licenses]
