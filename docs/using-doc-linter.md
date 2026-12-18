@@ -361,10 +361,13 @@ Fires when a public function in a crate listed under `anchor_required_in` lands 
 
 ### Rule B — `comment-vocab-violation` / `unknown-entity`
 
-Fires when a capitalised token in a doc-comment or a `covers:` value doesn't resolve to any registered ontology entity. The diagnostic appends a copy-paste `entity-<term>.md` stub with frontmatter prefilled (`id`, `role: ontology-entity`, `axis_id: covers`, `value_id`, `display`, `description`, `synonyms`, `introduced_in_version`) plus a `## Related entities` block seeded with the three closest-by-token-similarity entities already in the ontology. Two resolutions:
+Fires when a capitalised token in a doc-comment or a `covers:` value doesn't resolve to any registered ontology entity. The diagnostic appends a copy-paste `entity-<term>.md` stub with frontmatter prefilled (`id`, `role: ontology-entity`, `axis_id: covers`, `value_id`, `display`, `description`, `synonyms`, `introduced_in_version`) plus a `## Related entities` block seeded with the three closest-by-token-similarity entities already in the ontology. The resolutions, in this order:
 
-- **Rephrase.** When the closest-candidates list contains the concept the author meant, rewrite the prose to use that entity id (or its display / synonym) and the lint clears.
-- **Promote.** Save the stub to `docs/ontology/entities/<slug>.md`, fill in the placeholders, and the lint clears the moment the file lands. The next `check` re-validates the new entity against the ontology schema.
+- **Promote.** The token is a real term that the ontology lacks: save the stub at the path the message names, fill in the placeholders with the term's definition and source, and the lint clears the moment the file lands. The path is the folder the ontology was read from: in a repo that reads its ontology from a `cross_repo_roots` sibling, that is the sibling's folder. `introduced_in_version` is the highest the ontology already uses. The next `check` re-validates the new entity against the ontology schema.
+- **Inline code.** The token is a code name (a file, a type, a function, an operation): put it in backticks.
+- **Precise term.** The word itself is wrong, or it is a bare word that needs its precise term: write the precise term (the closest-candidates list can name it), and add that term if the ontology lacks it.
+
+Rewording, cutting or backticking a real term only to make the lint stop is not a resolution: the doc loses the precise term, and the ontology stays short of it.
 
 JSON consumers (LSP code-action plumbing, CI bots) read the stub from the `promote_stubs` array on the JSON entry — same string the human renderer prints inline, just structured for programmatic consumption.
 

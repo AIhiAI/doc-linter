@@ -113,7 +113,11 @@ pub(crate) fn render_human(
             // copy-paste promotion stub for vocab-violation /
             // unknown-entity diagnostics. Other variants pass
             // through unchanged.
-            eprintln!("{}: {}", rel.display(), issue.render_with_stub(ontology));
+            eprintln!(
+                "{}: {}",
+                rel.display(),
+                issue.render_with_stub(ontology, root)
+            );
         }
     }
     let summary = human_summary(scanned, total, error_count, report.len());
@@ -168,11 +172,13 @@ pub(crate) fn render_json(
             // grab `issues[i]` and have everything inline.
             let issue_strings: Vec<String> = issues
                 .iter()
-                .map(|i| i.render_with_stub(ontology))
+                .map(|i| i.render_with_stub(ontology, root))
                 .collect();
             let codes: Vec<String> = issues.iter().map(Issue::extended_code).collect();
-            let promote_stubs: Vec<Option<String>> =
-                issues.iter().map(|i| i.promote_stub(ontology)).collect();
+            let promote_stubs: Vec<Option<String>> = issues
+                .iter()
+                .map(|i| i.promote_stub(ontology, root))
+                .collect();
             Entry {
                 file: rel.display().to_string(),
                 issues: issue_strings,

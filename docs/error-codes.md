@@ -50,7 +50,7 @@ Every code the linter emits, paired with what it means and the canonical fix. Th
 | `vale-failed` | `vale` is installed but exited with a runtime error, so vocab-closure did not run. | Run the `vale` command from the message by hand and fix what it reports (bad style, unreadable file), or pass --no-vale. |
 | `vale-alert` | A Vale check fired (one of `Vocabulary.*`, `Style.*`, etc.) that the post-processor didn't downgrade. | Fix the prose, add the term to `vale_extra_accept`, or extend Vale's vocab dictionaries. |
 | `cross-context-reference` | A bare noun resolved to an entity in a different bounded context than this doc's. | Fully qualify with `[[entity-id]]`, rephrase to a non-colliding term, or move the doc to the matching context. |
-| `comment-vocab-violation` | A capitalised token in a `///` doc-comment doesn't resolve to a known entity. | Add the entity, rephrase the comment, or add the term to `code_comment_extra_accept`. |
+| `comment-vocab-violation` | A capitalised token in a `///` doc-comment doesn't resolve to a known entity. | A real term: add the entity, at the ontology folder the message names. A code name: put it in inline code. A wrong word: write the precise term. Do not reword a real term only to pass. |
 | `missing-anchor` | A public-API doc-comment in an `anchor_required_in` crate doesn't reference any ontology entity or roadmap id. | Add a `[[entity-foo]]` (or `[[roadmap-N]]`) wikilink to the comment. |
 | `scip-indexer-missing` | `rust-analyzer` isn't on PATH; the SCIP index step was skipped. | Install `rust-analyzer`, or set `scip_required = false` to silence. |
 | `scip-stale` | `<root>/.doc-lint/code.scip` is older than the newest `.rs` file. | Run `doc-linter scip-index` (or rebuild the index manually). |

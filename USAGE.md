@@ -257,8 +257,9 @@ exempt = ["**/CHANGELOG.md", "third-party/**"]
 # Frontmatter fields every non-exempt doc must have.
 required_fields = ["id", "role", "title", "summary", "status", "updated"]
 
-# Ambiguous English nouns that must be qualified with a wikilink
-# (e.g. "module" must become "[[some-module]]" or backticked).
+# Ambiguous English nouns that must be written as their precise term
+# (e.g. "module" becomes "payment module" or "[[payment-module]]").
+# List only words an ontology entity covers.
 vale_ambiguous_words = ["service", "module", "engine"]
 
 # Extra accept-list entries that bypass vocabulary closure WITHOUT

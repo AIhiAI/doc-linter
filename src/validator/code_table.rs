@@ -184,7 +184,7 @@ pub const ERROR_CODE_TABLE: &[ErrorCodeEntry] = &[
     ErrorCodeEntry {
         code: "comment-vocab-violation",
         meaning: "A capitalised token in a `///` doc-comment doesn't resolve to a known entity.",
-        fix: "Add the entity, rephrase the comment, or add the term to `code_comment_extra_accept`.",
+        fix: "A real term: add the entity, at the ontology folder the message names. A code name: put it in inline code. A wrong word: write the precise term. Do not reword a real term only to pass.",
     },
     ErrorCodeEntry {
         code: "missing-anchor",
