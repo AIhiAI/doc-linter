@@ -174,7 +174,7 @@ pub const ERROR_CODE_TABLE: &[ErrorCodeEntry] = &[
     ErrorCodeEntry {
         code: "vale-alert",
         meaning: "A Vale check fired (one of `Vocabulary.*`, `Style.*`, etc.) that the post-processor didn't downgrade.",
-        fix: "Fix the prose, add the term to `vale_extra_accept`, or extend Vale's vocab dictionaries.",
+        fix: "For a refused term: add the entity when it is a real term, or add a plain word to `vale_extra_accept` or Vale's vocab dictionaries; do not reword a real term only to pass. For a style alert: fix the prose, keeping its meaning.",
     },
     ErrorCodeEntry {
         code: "cross-context-reference",
@@ -184,7 +184,7 @@ pub const ERROR_CODE_TABLE: &[ErrorCodeEntry] = &[
     ErrorCodeEntry {
         code: "comment-vocab-violation",
         meaning: "A capitalised token in a `///` doc-comment doesn't resolve to a known entity.",
-        fix: "Add the entity, rephrase the comment, or add the term to `code_comment_extra_accept`.",
+        fix: "A real term: add the entity, at the ontology folder the message names. A plain tech word: add it to `code_comment_extra_accept`. A code name: put it in inline code. A wrong word: write the precise term. Do not reword a real term only to pass.",
     },
     ErrorCodeEntry {
         code: "missing-anchor",

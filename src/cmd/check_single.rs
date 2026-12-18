@@ -18,7 +18,7 @@ use doc_linter::ontology::Ontology;
 use doc_linter::parser::{parse_doc, Doc};
 use doc_linter::validator::Issue;
 
-use super::util::{render_human, render_json, OutputFormat};
+use super::util::{cross_repo_paths, render_human, render_json, OutputFormat};
 
 /// Lints the doc comments of one edited source file with the same
 /// [`CommentLinter`] the corpus pass uses, and renders the result like
@@ -44,7 +44,7 @@ pub(crate) fn code(
     if extraction.doc_comments.is_empty() {
         return Ok(ExitCode::SUCCESS);
     }
-    let ontology = load_ontology_dir(root);
+    let ontology = load_ontology_dir(root, config);
     let linter = CommentLinter::new(root, config, &ontology)?;
     let issues = linter.lint(
         abs_path,
@@ -55,15 +55,23 @@ pub(crate) fn code(
 }
 
 /// Build the minimum ontology + TermIndex needed for per-file vocab
-/// closure. We load just `docs/ontology/` rather than parsing every
+/// closure. We load just the ontology folders rather than parsing every
 /// doc in the corpus because (a) a single edit can't have changed the
 /// ontology, (b) the tree is small, and (c) the hook wants
-/// sub-second turnaround.
-fn load_ontology_dir(root: &Path) -> Ontology {
+/// sub-second turnaround. The folders are `docs/ontology/` of the root
+/// and of each `cross_repo_roots` entry (or its `ontology/`, when the
+/// entry is itself a `docs` folder), as the corpus pass sees them: a
+/// repo that reads its ontology from a sibling gets the same vocabulary
+/// here as in `check`.
+fn load_ontology_dir(root: &Path, config: &LintConfig) -> Ontology {
     let mut docs: HashMap<PathBuf, Doc> = HashMap::new();
-    let ontology_dir = root.join("docs").join("ontology");
-    if ontology_dir.is_dir() {
-        for entry in WalkDir::new(&ontology_dir).into_iter().flatten() {
+    let mut dirs = vec![root.join("docs").join("ontology")];
+    for cross in cross_repo_paths(root, config) {
+        dirs.push(cross.join("docs").join("ontology"));
+        dirs.push(cross.join("ontology"));
+    }
+    for ontology_dir in dirs.iter().filter(|d| d.is_dir()) {
+        for entry in WalkDir::new(ontology_dir).into_iter().flatten() {
             if !entry.file_type().is_file() {
                 continue;
             }
