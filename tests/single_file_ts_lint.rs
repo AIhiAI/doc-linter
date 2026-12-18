@@ -56,7 +56,8 @@ fn seed_ontology(root: &Path) {
         "include = [\"**/*.md\"]\n\
          allowed_statuses = [\"stable\"]\n\
          required_fields = [\"id\", \"role\", \"title\", \"summary\", \"status\", \"updated\"]\n\
-         vale_enabled = false\n",
+         vale_enabled = false\n\
+         lint_code_comments = true\n",
     );
     write(
         &root.join("docs/ontology/entities/outlet.md"),

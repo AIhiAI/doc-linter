@@ -158,7 +158,20 @@ pub(crate) fn run(
         // PostToolUse hook gives the same immediate feedback on a code
         // edit as on a markdown edit. The corpus-wide passes (frontmatter,
         // wikilinks, SCIP, endpoints) stay with the full `check` run.
+        // The same gate as the full run's comment pass: with
+        // `lint_code_comments` off, `--file` must not report what the full
+        // `check` never checks, so it lints nothing and says why on stderr.
         if doc_linter::code_comments::Lang::from_path(&abs).is_some() {
+            if !(config.vale.lint_code_comments || cli_lint_code_comments) {
+                if !silent {
+                    let rel = abs.strip_prefix(root).unwrap_or(&abs);
+                    eprintln!(
+                        "doc-linter: {} not checked: code comments are linted only with lint_code_comments = true in .doc-lint.toml or --lint-code-comments",
+                        rel.display()
+                    );
+                }
+                return Ok(ExitCode::SUCCESS.into());
+            }
             return check_single::code(root, config, &abs, format).map(Into::into);
         }
         let ext = abs.extension().and_then(|s| s.to_str());

@@ -70,6 +70,7 @@ fn seed_single(root: &Path) {
          allowed_statuses = [\"stable\"]\n\
          required_fields = [\"id\", \"role\", \"title\", \"summary\", \"status\", \"updated\"]\n\
          vale_enabled = false\n\
+         lint_code_comments = true\n\
          vale_ambiguous_words = [\"rule\"]\n\
          code_comment_extra_accept = [\"Gizmo\"]\n",
     );
@@ -180,7 +181,8 @@ fn file_mode_reads_the_ontology_of_a_cross_repo_root() {
          cross_repo_roots = [\"../handbook/docs\"]\n\
          allowed_statuses = [\"stable\"]\n\
          required_fields = [\"id\", \"role\", \"title\", \"summary\", \"status\", \"updated\"]\n\
-         vale_enabled = false\n",
+         vale_enabled = false\n\
+         lint_code_comments = true\n",
     );
     let known = app.join("src/known.rs");
     write(
@@ -226,7 +228,8 @@ fn a_new_entity_goes_in_the_repo_own_folder_when_it_has_one() {
          cross_repo_roots = [\"../handbook/docs\"]\n\
          allowed_statuses = [\"stable\"]\n\
          required_fields = [\"id\", \"role\", \"title\", \"summary\", \"status\", \"updated\"]\n\
-         vale_enabled = false\n",
+         vale_enabled = false\n\
+         lint_code_comments = true\n",
     );
     let f = app.join("src/unknown.rs");
     write(
@@ -254,6 +257,7 @@ fn ambiguous_words_inside_an_entity_name_or_its_wikilink_pass() {
          allowed_statuses = [\"stable\"]\n\
          required_fields = [\"id\", \"role\", \"title\", \"summary\", \"status\", \"updated\"]\n\
          vale_enabled = false\n\
+         lint_code_comments = true\n\
          vale_ambiguous_words = [\"data\", \"platform\"]\n",
     );
     entity(
