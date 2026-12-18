@@ -25,7 +25,7 @@ Accepted by every subcommand.
 |---|---|---|
 | `--root <ROOT>` | `.` | Repo root (defaults to current working directory) |
 | `--config <CONFIG>` |  | Config path (defaults to &lt;root&gt;/.doc-lint.toml) |
-| `--file <FILE>` |  | (check only) Lint a single file |
+| `--file <FILE>` |  | (check only) Lint a single file. On a source file it lints the doc comments only when comment linting is on (`lint_code_comments = true` or `--lint-code-comments`), the same setting as the full `check`; otherwise it prints a one-line notice on stderr and exits 0 |
 | `--format <FORMAT>` | `human` | (check only) Output format for lint results. Values: `human`, `json`. |
 | `--no-vale` |  | (check only) Skip Vale vocabulary-closure integration entirely. Equivalent to `vale_enabled = false` in `.doc-lint.toml`. Has no effect on other subcommands |
 | `--lint-code-comments` |  | (check only) Enable the Round 3A Rust source-comment vocab-closure lint. Walks every `.rs` file matching `code_comment_includes`, extracts `///` / `//!` / `/** */` / `/*! */` doc comments, and runs their prose through the same `TermIndex` used for markdown. Equivalent to `lint_code_comments = true` in `.doc-lint.toml` |
