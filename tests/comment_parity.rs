@@ -114,6 +114,14 @@ fn word_inside_a_term_of_several_words_passes() {
     let o = check_file(&tmp, &ok);
     assert!(o.status.success(), "{}", combined(&o));
 
+    let title = tmp.join("src/title.rs");
+    write(
+        &title,
+        "/// Applies the Pricing Rule to each line.\npub fn apply() {}\n",
+    );
+    let o = check_file(&tmp, &title);
+    assert!(o.status.success(), "{}", combined(&o));
+
     let bare = tmp.join("src/bare.rs");
     write(
         &bare,
@@ -197,4 +205,39 @@ fn file_mode_reads_the_ontology_of_a_cross_repo_root() {
     );
     assert!(out.contains("introduced_in_version: 2"), "{out}");
     assert!(!out.contains("rephrase"), "{out}");
+}
+
+/// A repo with entities of its own is told to add a new one there, even
+/// when a `cross_repo_roots` sibling's path sorts first.
+#[test]
+fn a_new_entity_goes_in_the_repo_own_folder_when_it_has_one() {
+    let tmp = tempdir();
+    entity(
+        &tmp.join("handbook/docs/ontology/entities"),
+        "ledger",
+        "Ledger",
+        1,
+    );
+    let app = tmp.join("zapp");
+    entity(&app.join("docs/ontology/entities"), "invoice", "Invoice", 1);
+    write(
+        &app.join(".doc-lint.toml"),
+        "include = [\"**/*.md\"]\n\
+         cross_repo_roots = [\"../handbook/docs\"]\n\
+         allowed_statuses = [\"stable\"]\n\
+         required_fields = [\"id\", \"role\", \"title\", \"summary\", \"status\", \"updated\"]\n\
+         vale_enabled = false\n",
+    );
+    let f = app.join("src/unknown.rs");
+    write(
+        &f,
+        "/// Posts each Invoice line to the Zorblax.\npub fn post() {}\n",
+    );
+    let o = check_file(&app, &f);
+    let out = combined(&o);
+    assert!(!o.status.success(), "{out}");
+    assert!(
+        out.contains("        docs/ontology/entities/zorblax.md\n"),
+        "{out}"
+    );
 }

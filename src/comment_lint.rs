@@ -35,10 +35,9 @@ pub struct CommentLinter<'a> {
     terms: TermIndex<'a>,
     token_re: Regex,
     accept: HashSet<String>,
-    /// The accepted terms of more than one word (`data layer`,
-    /// `stock-keeping-unit`), longest first. Vale accepts every word
-    /// inside such a term in a markdown doc; this matches them so a
-    /// comment gets the same.
+    /// The accepted terms of more than one word (`data layer`), longest
+    /// first. Vale accepts every word inside such a term in a markdown
+    /// doc, in any case; this matches them so a comment gets the same.
     phrase_re: Option<Regex>,
 }
 
@@ -129,22 +128,23 @@ impl<'a> CommentLinter<'a> {
     }
 }
 
-/// One regex over every accepted term of more than one word (a space or
-/// a hyphen inside it), longest first and on word bounds, so a token
-/// inside such a term is accepted as the markdown path accepts it.
-/// `None` when the accept set has no such term.
+/// One regex over every accepted term of more than one word, longest
+/// first, on word bounds and in any case, so a token inside such a term
+/// is accepted as the markdown path accepts it. A hyphenated entry is
+/// not a term of several words here: Vale splits `Kruskal-Wallis` into
+/// its words in a doc too. `None` when the accept set has no such term.
 fn phrase_regex(accept: &HashSet<String>) -> Result<Option<Regex>> {
     let mut phrases: Vec<&str> = accept
         .iter()
         .map(String::as_str)
-        .filter(|t| t.contains(' ') || t.contains('-'))
+        .filter(|t| t.contains(' '))
         .collect();
     if phrases.is_empty() {
         return Ok(None);
     }
     phrases.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
     let alt: Vec<String> = phrases.iter().map(|p| regex::escape(p)).collect();
-    let re = Regex::new(&format!(r"\b(?:{})\b", alt.join("|")))
+    let re = Regex::new(&format!(r"(?i)\b(?:{})\b", alt.join("|")))
         .context("compile comment-phrase regex")?;
     Ok(Some(re))
 }

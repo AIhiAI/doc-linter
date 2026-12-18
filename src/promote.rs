@@ -19,25 +19,42 @@ use chrono::Local;
 use crate::ontology::Ontology;
 
 /// The folder a new entity doc goes in, as the author sees it from
-/// `root`: the folder the ontology's entities were read from (a
-/// `cross_repo_roots` sibling's, when the repo has no ontology of its
-/// own), else `docs/ontology/entities`.
+/// `root`: the folder under `root` that holds the most entity docs;
+/// when `root` has none, the folder that holds the most anywhere (a
+/// `cross_repo_roots` sibling's); else `docs/ontology/entities`. Ties
+/// go to the first folder by path.
 pub fn entities_dir_display(ontology: &Ontology, root: &Path) -> String {
-    let Some(dir) = &ontology.entities_dir else {
-        return "docs/ontology/entities".to_string();
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let root = canon(root);
+    let best = |under_root: bool| {
+        ontology
+            .entity_dirs
+            .iter()
+            .map(|(d, n)| (canon(d), *n))
+            .filter(|(d, _)| d.starts_with(&root) == under_root)
+            .fold(None::<(PathBuf, usize)>, |acc, (d, n)| match acc {
+                Some((_, m)) if m >= n => acc,
+                _ => Some((d, n)),
+            })
+            .map(|(d, _)| d)
     };
-    let dir = dir.canonicalize().unwrap_or_else(|_| dir.clone());
-    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    relative_path(&dir, &root).display().to_string()
+    match best(true).or_else(|| best(false)) {
+        Some(dir) => relative_path(&dir, &root).display().to_string(),
+        None => "docs/ontology/entities".to_string(),
+    }
 }
 
 /// `path` relative to `base`, with `..` for each step up; both are
-/// absolute. Falls back to `path` when they share no prefix.
+/// absolute. Falls back to `path` when they share no more than the
+/// filesystem root, where a chain of `..` would be no help.
 fn relative_path(path: &Path, base: &Path) -> PathBuf {
     let p: Vec<Component> = path.components().collect();
     let b: Vec<Component> = base.components().collect();
     let common = p.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    if common == 0 {
+    if p.iter()
+        .take(common)
+        .all(|c| matches!(c, Component::RootDir | Component::Prefix(_)))
+    {
         return path.to_path_buf();
     }
     let mut out = PathBuf::new();
@@ -263,6 +280,8 @@ mod tests {
             Path::new("/w/app"),
         );
         assert_eq!(q, PathBuf::from("docs/ontology/entities"));
+        let far = relative_path(Path::new("/srv/handbook/entities"), Path::new("/w/app"));
+        assert_eq!(far, PathBuf::from("/srv/handbook/entities"));
     }
 
     /// Pins the doc-graph promote-stub no-neighbours fallback: when
