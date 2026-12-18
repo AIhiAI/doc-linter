@@ -241,3 +241,51 @@ fn a_new_entity_goes_in_the_repo_own_folder_when_it_has_one() {
         "{out}"
     );
 }
+
+/// With `data` and `platform` as ambiguous words, a comment that names
+/// the entity "Data platform" passes, written plain or as a wikilink with
+/// a label, as it does in a doc; a bare "data" is still refused.
+#[test]
+fn ambiguous_words_inside_an_entity_name_or_its_wikilink_pass() {
+    let tmp = tempdir();
+    write(
+        &tmp.join(".doc-lint.toml"),
+        "include = [\"**/*.md\"]\n\
+         allowed_statuses = [\"stable\"]\n\
+         required_fields = [\"id\", \"role\", \"title\", \"summary\", \"status\", \"updated\"]\n\
+         vale_enabled = false\n\
+         vale_ambiguous_words = [\"data\", \"platform\"]\n",
+    );
+    entity(
+        &tmp.join("docs/ontology/entities"),
+        "data-platform",
+        "Data platform",
+        1,
+    );
+
+    for (name, line) in [
+        ("plain", "/// Reads the marts of the data platform.\n"),
+        (
+            "link",
+            "/// Reads the marts of the [[entity-data-platform|data platform]].\n",
+        ),
+        (
+            "bare-link",
+            "/// Reads the marts of [[entity-data-platform]].\n",
+        ),
+    ] {
+        let f = tmp.join(format!("src/{name}.rs"));
+        write(&f, &format!("{line}pub fn read() {{}}\n"));
+        let o = check_file(&tmp, &f);
+        assert!(o.status.success(), "{name}: {}", combined(&o));
+    }
+
+    let bare = tmp.join("src/bare.rs");
+    write(
+        &bare,
+        "/// Reads the data of each line.\npub fn read() {}\n",
+    );
+    let o = check_file(&tmp, &bare);
+    assert!(!o.status.success(), "{}", combined(&o));
+    assert!(combined(&o).contains("term 'data'"), "{}", combined(&o));
+}
