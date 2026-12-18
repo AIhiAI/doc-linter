@@ -3,6 +3,9 @@
 # Turn on with `vale_styles = ["STE"]` in .doc-lint.toml.
 # STE: one instruction in each sentence. Checked in all prose, not only
 # in list items (the upstream rule looked at list items only).
+# "at the same time" is not a token: it says that two things happen
+# together ("two callers who ask at the same time start one job"), and
+# no other words say that as exactly.
 extends: existence
 message: "STE: '%s' joins two instructions. Write each one as its own sentence."
 level: warning
@@ -13,4 +16,3 @@ tokens:
   - '\band\s+then\b'
   - ',\s+then\b'
   - '\bafter\s+(?:that|which)\b'
-  - '\bat\s+the\s+same\s+time\b'

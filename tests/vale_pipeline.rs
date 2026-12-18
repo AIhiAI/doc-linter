@@ -612,6 +612,43 @@ fn ste_and_repo_style_alerts_are_reported() {
     );
 }
 
+/// STE keeps the words that state meaning: "may" (something is not
+/// certain, which "can" does not say) and "at the same time" (two
+/// things together) raise no alert, while "should" and "and then"
+/// still do.
+#[test]
+fn ste_keeps_may_and_at_the_same_time() {
+    if which::which("vale").is_err() {
+        return; // needs the Vale binary
+    }
+    let body = "---\nid: some-pricing-doc\nrole: doc\nkind: reference\nlifecycle: stable\n\
+                bounded_context: pricing\ntitle: x\nsummary: y\nstatus: stable\n\
+                updated: 2026-04-30\n---\n\n";
+    let tmp = tempdir();
+    seed(&tmp);
+    add_config(&tmp, "vale_styles = [\"STE\"]");
+    write(
+        &tmp.join("docs/some-pricing-doc.md"),
+        &format!(
+            "{body}The new job may wait for a free place.\n\n\
+             Two callers who ask at the same time start one job.\n\n\
+             The job should stop.\n\n\
+             Open the file and then save it.\n"
+        ),
+    );
+    let out = Command::new(doc_linter_bin())
+        .arg("--root")
+        .arg(&tmp)
+        .args(["check", "--format", "json"])
+        .output()
+        .expect("run doc-linter check");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("use 'must', not 'should'"), "{stdout}");
+    assert!(stdout.contains("'and then' joins"), "{stdout}");
+    assert!(!stdout.contains("not 'may'"), "{stdout}");
+    assert!(!stdout.contains("'at the same time'"), "{stdout}");
+}
+
 fn tempdir() -> std::path::PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
