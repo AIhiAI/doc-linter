@@ -343,7 +343,7 @@ Guideline: **only add a term to `vale_ambiguous_words` if it's already covered b
 
 Opt-in with `lint_code_comments = true` in `.doc-lint.toml` (or `--lint-code-comments` on the CLI). Walks every `.rs` file matching `code_comment_includes`, parses with tree-sitter-rust, extracts each `///` / `//!` / `/** */` doc comment, runs the prose through the same `TermIndex` Vale uses for markdown. Output diagnostics are `comment-vocab-violation` with `file:line:col`.
 
-`check --file` on a source file follows the same setting, so it reports what the full `check` reports. With comment linting off, it lints nothing, prints one notice line on stderr and exits 0.
+`check --file` on a source file follows the same setting as the full `check`. With comment linting off, it lints nothing, prints one notice line on stderr and exits 0. A file outside `code_comment_includes`, in `code_comment_excludes` or generated is a silent no-op, as before.
 
 Don't flip this on for a demo week. Cold-on a real repo, expect hundreds to thousands of violations — mostly common technical terms or English connectives, not domain nouns. The fix path: grow the ontology for terms that ARE domain concepts, add synonyms for terms already covered under another label, add common-tech terms to `vale_extra_accept`. The TypeScript / TSX / Python paths follow the same model.
 

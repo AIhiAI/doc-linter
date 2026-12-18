@@ -158,21 +158,12 @@ pub(crate) fn run(
         // PostToolUse hook gives the same immediate feedback on a code
         // edit as on a markdown edit. The corpus-wide passes (frontmatter,
         // wikilinks, SCIP, endpoints) stay with the full `check` run.
-        // The same gate as the full run's comment pass: with
-        // `lint_code_comments` off, `--file` must not report what the full
-        // `check` never checks, so it lints nothing and says why on stderr.
+        // The same gate as the full run's comment pass decides whether
+        // the comments are linted (see `check_single::code`).
         if doc_linter::code_comments::Lang::from_path(&abs).is_some() {
-            if !(config.vale.lint_code_comments || cli_lint_code_comments) {
-                if !silent {
-                    let rel = abs.strip_prefix(root).unwrap_or(&abs);
-                    eprintln!(
-                        "doc-linter: {} not checked: code comments are linted only with lint_code_comments = true in .doc-lint.toml or --lint-code-comments",
-                        rel.display()
-                    );
-                }
-                return Ok(ExitCode::SUCCESS.into());
-            }
-            return check_single::code(root, config, &abs, format).map(Into::into);
+            let comments_on = config.vale.lint_code_comments || cli_lint_code_comments;
+            return check_single::code(root, config, &abs, format, comments_on, silent)
+                .map(Into::into);
         }
         let ext = abs.extension().and_then(|s| s.to_str());
         if !matches!(ext, Some("md" | "adoc")) {
@@ -364,8 +355,9 @@ pub(crate) fn run(
 
     // Round 3A: Rust source-comment vocab-closure pass. Off by default;
     // turned on per-repo (`lint_code_comments = true`) or per-invocation
-    // (`--lint-code-comments`). Skipped under `--file` narrowing — the
-    // pass walks `.rs`, not `.md`, and the narrow scope is markdown-only.
+    // (`--lint-code-comments`). Skipped under `--file` narrowing: a
+    // source file passed by `--file` goes to `check_single::code`, under
+    // the same gate, before this point.
     let code_comment_active =
         (config.vale.lint_code_comments || cli_lint_code_comments) && only_file.is_none();
     if code_comment_active {

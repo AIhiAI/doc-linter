@@ -171,3 +171,20 @@ fn file_on_source_lints_with_cli_flag() {
     let (root, file) = seed(None);
     assert_linted(&check_file(&root, &file, &["--lint-code-comments"]));
 }
+
+/// A source file that the comment pass skips even with the setting on
+/// (here under the default `**/tests/**` exclude) stays a silent no-op:
+/// the notice would wrongly say that the setting is the reason.
+#[test]
+fn excluded_source_file_gives_no_notice() {
+    let (root, _) = seed(None);
+    let file = root.join("crates/x/tests/foo.rs");
+    write(&file, "/// Adjusts the Zorblax.\npub fn adjust() {}\n");
+    let out = check_file(&root, &file, &[]);
+    let (stdout, stderr) = text(&out);
+    assert!(out.status.success(), "stdout:\n{stdout}\nstderr:\n{stderr}");
+    assert!(
+        !stderr.contains("lint_code_comments") && !stderr.contains("Zorblax"),
+        "expected a silent no-op for an excluded file;\nstderr:\n{stderr}"
+    );
+}

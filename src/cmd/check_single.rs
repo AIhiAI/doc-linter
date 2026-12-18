@@ -26,16 +26,33 @@ use super::util::{cross_repo_paths, render_human, render_json, OutputFormat};
 /// `code_comment_includes` / `code_comment_excludes` globs are a silent
 /// no-op, as is a file the grammar can't parse (compile errors surface
 /// elsewhere; the doc-linter doesn't gate on them).
+///
+/// `comments_on` is the gate of the full `check`'s comment pass
+/// (`lint_code_comments` or `--lint-code-comments`). When it is off, a
+/// file that the pass would otherwise lint is not linted either: one
+/// notice line goes to stderr (unless `silent`) and the exit is 0, so
+/// `--file` never reports what the full `check` does not check.
 pub(crate) fn code(
     root: &Path,
     config: &LintConfig,
     abs_path: &Path,
     format: OutputFormat,
+    comments_on: bool,
+    silent: bool,
 ) -> Result<ExitCode> {
     let rel = abs_path.strip_prefix(root).unwrap_or(abs_path);
     if config.is_codegen_excluded_with_header(rel, abs_path)
         || !config.matches_code_comment(abs_path, root)
     {
+        return Ok(ExitCode::SUCCESS);
+    }
+    if !comments_on {
+        if !silent {
+            eprintln!(
+                "doc-linter: {} not checked: code comments are linted only with lint_code_comments = true in .doc-lint.toml or --lint-code-comments",
+                rel.display()
+            );
+        }
         return Ok(ExitCode::SUCCESS);
     }
     let Ok(extraction) = code_comments::extract_any(abs_path) else {

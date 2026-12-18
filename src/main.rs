@@ -37,8 +37,8 @@ struct Cli {
     // at the top level. If present and no subcommand is given, we run `check`.
     /// (check only) Lint a single file. On a source file it lints the doc
     /// comments only when comment linting is on (`lint_code_comments = true`
-    /// or `--lint-code-comments`), as the full `check` does; otherwise it
-    /// prints a one-line notice on stderr and exits 0
+    /// or `--lint-code-comments`), the same setting as the full `check`;
+    /// otherwise it prints a one-line notice on stderr and exits 0
     #[arg(long, global = true)]
     file: Option<PathBuf>,
 
