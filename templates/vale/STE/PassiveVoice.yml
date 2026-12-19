@@ -3,10 +3,16 @@
 # Turn on with `vale_styles = ["STE"]` in .doc-lint.toml.
 # STE: use the active voice. A "be" verb, then a past participle within
 # two words. Accuracy follows Vale's part-of-speech tagger.
+# Vale replaces inline code with a run of `*` before it tags a sentence,
+# and the tagger can tag that run VBN: "Its contract is `openapi.yaml`."
+# is not a passive. So the participle must have a character that is not
+# `*` or `@` (Vale's own test for masked code, core.IsCode). A tag and a
+# pattern on one token must both match.
 extends: sequence
 message: "STE: passive voice. Name who does the action and use the active voice."
 level: warning
 tokens:
   - pattern: '(?i)\b(?:am|is|are|was|were|be|been|being)\b'
   - tag: VBN
+    pattern: '.*[^*@].*'
     skip: 2
