@@ -649,6 +649,58 @@ fn ste_keeps_may_and_at_the_same_time() {
     assert!(!stdout.contains("'at the same time'"), "{stdout}");
 }
 
+/// Vale replaces inline code with a run of `*` before it tags a
+/// sentence, and its tagger can tag that run VBN. A form of "be" followed
+/// by a code name is not a passive, so STE.PassiveVoice raises no alert
+/// on it. A true passive still raises one, with or without code near it.
+#[test]
+fn ste_passive_voice_skips_inline_code_after_be() {
+    if which::which("vale").is_err() {
+        return; // needs the Vale binary
+    }
+    let body = "---\nid: some-pricing-doc\nrole: doc\nkind: reference\nlifecycle: stable\n\
+                bounded_context: pricing\ntitle: x\nsummary: y\nstatus: stable\n\
+                updated: 2026-04-30\n---\n\n";
+    // One sentence per vault, so each alert belongs to its sentence.
+    let passive = |sentence: &str| {
+        let tmp = tempdir();
+        seed(&tmp);
+        add_config(&tmp, "vale_styles = [\"STE\"]");
+        write(
+            &tmp.join("docs/some-pricing-doc.md"),
+            &format!("{body}{sentence}\n"),
+        );
+        let out = Command::new(doc_linter_bin())
+            .arg("--root")
+            .arg(&tmp)
+            .args(["check", "--format", "json"])
+            .output()
+            .expect("run doc-linter check");
+        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+        (stdout.contains("STE: passive voice"), stdout)
+    };
+    // Each of these raised the alert before the fix (Vale 3.24.0).
+    for sentence in [
+        "Its contract is `spec/orders.yaml`.",
+        "The contract is `x.json` here.",
+        "The first contract is `pets.yaml`.",
+    ] {
+        let (hit, stdout) = passive(sentence);
+        assert!(!hit, "false passive on {sentence:?}:\n{stdout}");
+    }
+    for sentence in [
+        "The file is written by the build step.",
+        "The config was read by `loader`.",
+        "The rows are sorted and `x` is kept.",
+        "The flag is `x` deprecated in the plan.",
+        "The page is being rendered.",
+        "The rule has been changed by a review.",
+    ] {
+        let (hit, stdout) = passive(sentence);
+        assert!(hit, "passive not flagged on {sentence:?}:\n{stdout}");
+    }
+}
+
 fn tempdir() -> std::path::PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
